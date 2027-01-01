@@ -3,6 +3,7 @@
 from backend.domain import (
     LedgerRepository,
     PaginatedLedger,
+    PaginatedWallets,
     ResponseSerializer,
     TransferInstruction,
     Wallet,
@@ -28,11 +29,15 @@ class SqliteLedgerRepository(LedgerRepository):
     async def get_wallet(self, wallet_id: str) -> Wallet:
         return await self._store.get_wallet(wallet_id)
 
-    async def list_wallets(self) -> list[Wallet]:
-        return await self._store.list_wallets()
+    async def list_wallets(
+        self, search: str = "", limit: int = 5, offset: int = 0
+    ) -> PaginatedWallets:
+        return await self._store.list_wallets(search=search, limit=limit, offset=offset)
 
-    async def list_entries(self, limit: int = 10, offset: int = 0) -> PaginatedLedger:
-        return await self._store.list_entries(limit=limit, offset=offset)
+    async def list_entries(
+        self, search: str = "", limit: int = 10, offset: int = 0
+    ) -> PaginatedLedger:
+        return await self._store.list_entries(search=search, limit=limit, offset=offset)
 
     async def get_idempotent_response(self, key: str, payload_hash: str) -> str | None:
         return await self._store.get_idempotent_response(key=key, payload_hash=payload_hash)

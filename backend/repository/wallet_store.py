@@ -8,6 +8,7 @@ from backend.domain import (
     IdempotencyConflictError,
     LedgerEntry,
     PaginatedLedger,
+    PaginatedWallets,
     Wallet,
     WalletStatus,
 )
@@ -54,35 +55,108 @@ class WalletStore:
                 raise EntityNotFoundError(f"Wallet '{wallet_id}' not found")
             return row_to_wallet(row)
 
-    async def list_wallets(self) -> list[Wallet]:
-        async with self._db.connection() as conn:
-            cursor = await conn.execute(
-                "SELECT wallet_id, owner, balance_cents, status FROM wallets ORDER BY wallet_id ASC"
-            )
-            rows = await cursor.fetchall()
-            return [row_to_wallet(row) for row in rows]
-
-    async def list_entries(self, limit: int = 10, offset: int = 0) -> PaginatedLedger:
+    async def list_wallets(
+        self, search: str = "", limit: int = 5, offset: int = 0
+    ) -> PaginatedWallets:
         safe_limit = min(max(limit, 1), 100)
         safe_offset = max(offset, 0)
-        async with self._db.connection() as conn:
-            stats_cursor = await conn.execute(
-                "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount_cents), 0) AS vol FROM ledger_entries"
-            )
-            stats_row = await stats_cursor.fetchone()
-            total_count = int(stats_row["cnt"]) if stats_row else 0
-            total_volume_cents = int(stats_row["vol"]) if stats_row else 0
+        clean_search = search.strip()
 
-            cursor = await conn.execute(
-                """
-                SELECT entry_id, batch_id, from_wallet_id, to_wallet_id,
-                       amount_cents, trace_id, created_at
-                FROM ledger_entries
-                ORDER BY created_at DESC, rowid DESC
-                LIMIT ? OFFSET ?
-                """,
-                (safe_limit, safe_offset),
+        async with self._db.connection() as conn:
+            kpi_cursor = await conn.execute(
+                "SELECT COUNT(*) AS cnt, COALESCE(SUM(balance_cents), 0) AS liq FROM wallets"
             )
+            kpi_row = await kpi_cursor.fetchone()
+            total_count = int(kpi_row["cnt"]) if kpi_row else 0
+            total_liquidity_cents = int(kpi_row["liq"]) if kpi_row else 0
+
+            if clean_search:
+                pattern = f"%{clean_search}%"
+                cursor = await conn.execute(
+                    """
+                    SELECT wallet_id, owner, balance_cents, status
+                    FROM wallets
+                    WHERE wallet_id LIKE ? OR owner LIKE ?
+                    ORDER BY wallet_id ASC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (pattern, pattern, safe_limit, safe_offset),
+                )
+            else:
+                cursor = await conn.execute(
+                    """
+                    SELECT wallet_id, owner, balance_cents, status
+                    FROM wallets
+                    ORDER BY wallet_id ASC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (safe_limit, safe_offset),
+                )
+
+            rows = await cursor.fetchall()
+            return PaginatedWallets(
+                wallets=[row_to_wallet(row) for row in rows],
+                total_count=total_count,
+                total_liquidity_cents=total_liquidity_cents,
+                limit=safe_limit,
+                offset=safe_offset,
+            )
+
+    async def list_entries(
+        self, search: str = "", limit: int = 10, offset: int = 0
+    ) -> PaginatedLedger:
+        safe_limit = min(max(limit, 1), 100)
+        safe_offset = max(offset, 0)
+        clean_search = search.strip()
+
+        async with self._db.connection() as conn:
+            vol_cursor = await conn.execute(
+                "SELECT COALESCE(SUM(amount_cents), 0) AS vol FROM ledger_entries"
+            )
+            vol_row = await vol_cursor.fetchone()
+            total_volume_cents = int(vol_row["vol"]) if vol_row else 0
+
+            if clean_search:
+                pattern = f"%{clean_search}%"
+                cnt_cursor = await conn.execute(
+                    """
+                    SELECT COUNT(*) AS cnt FROM ledger_entries
+                    WHERE trace_id LIKE ? OR batch_id LIKE ?
+                       OR from_wallet_id LIKE ? OR to_wallet_id LIKE ?
+                    """,
+                    (pattern, pattern, pattern, pattern),
+                )
+                cnt_row = await cnt_cursor.fetchone()
+                total_count = int(cnt_row["cnt"]) if cnt_row else 0
+
+                cursor = await conn.execute(
+                    """
+                    SELECT entry_id, batch_id, from_wallet_id, to_wallet_id,
+                           amount_cents, trace_id, created_at
+                    FROM ledger_entries
+                    WHERE trace_id LIKE ? OR batch_id LIKE ?
+                       OR from_wallet_id LIKE ? OR to_wallet_id LIKE ?
+                    ORDER BY created_at DESC, rowid DESC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (pattern, pattern, pattern, pattern, safe_limit, safe_offset),
+                )
+            else:
+                cnt_cursor = await conn.execute("SELECT COUNT(*) AS cnt FROM ledger_entries")
+                cnt_row = await cnt_cursor.fetchone()
+                total_count = int(cnt_row["cnt"]) if cnt_row else 0
+
+                cursor = await conn.execute(
+                    """
+                    SELECT entry_id, batch_id, from_wallet_id, to_wallet_id,
+                           amount_cents, trace_id, created_at
+                    FROM ledger_entries
+                    ORDER BY created_at DESC, rowid DESC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (safe_limit, safe_offset),
+                )
+
             rows = await cursor.fetchall()
             entries = [
                 LedgerEntry(

@@ -5,6 +5,14 @@ export interface Wallet {
   status: "ACTIVE" | "FROZEN";
 }
 
+export interface PaginatedWallets {
+  wallets: Wallet[];
+  total_count: number;
+  total_liquidity_cents: number;
+  limit: number;
+  offset: number;
+}
+
 export interface TransferItem {
   from_wallet_id: string;
   to_wallet_id: string;
@@ -21,6 +29,14 @@ export interface LedgerEntry {
   created_at: string;
 }
 
+export interface PaginatedLedger {
+  entries: LedgerEntry[];
+  total_count: number;
+  total_volume_cents: number;
+  limit: number;
+  offset: number;
+}
+
 export interface BatchTransferResponse {
   batch_id: string;
   trace_id: string;
@@ -35,12 +51,4 @@ export interface ApiResult<T> {
   error?: string;
   traceId: string;
   processTimeMs: string;
-}
-
-export interface PaginatedLedger {
-  entries: LedgerEntry[];
-  total_count: number;
-  total_volume_cents: number;
-  limit: number;
-  offset: number;
 }

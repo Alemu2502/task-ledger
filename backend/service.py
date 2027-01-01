@@ -15,6 +15,7 @@ from backend.domain import (
     Money,
     NotificationSink,
     PaginatedLedger,
+    PaginatedWallets,
     ResponseSerializer,
     TransferInstruction,
     Wallet,
@@ -90,11 +91,15 @@ class TransferService:
         wallet = Wallet(wallet_id=wallet_id, owner=owner, balance_cents=initial_balance_cents)
         return await self._repo.create_wallet(wallet)
 
-    async def list_wallets(self) -> list[Wallet]:
-        return await self._repo.list_wallets()
+    async def list_wallets(
+        self, search: str = "", limit: int = 5, offset: int = 0
+    ) -> PaginatedWallets:
+        return await self._repo.list_wallets(search=search, limit=limit, offset=offset)
 
-    async def list_entries(self, limit: int = 10, offset: int = 0) -> PaginatedLedger:
-        return await self._repo.list_entries(limit=limit, offset=offset)
+    async def list_entries(
+        self, search: str = "", limit: int = 10, offset: int = 0
+    ) -> PaginatedLedger:
+        return await self._repo.list_entries(search=search, limit=limit, offset=offset)
 
     async def process_batch(
         self,

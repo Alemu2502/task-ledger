@@ -117,6 +117,16 @@ class LedgerEntry:
     created_at: str
 
 @dataclass(frozen=True, slots=True)
+class PaginatedWallets:
+    """Paginated wallet slice paired with exact SQL-computed liquidity totals."""
+
+    wallets: list[Wallet]
+    total_count: int
+    total_liquidity_cents: int
+    limit: int
+    offset: int
+
+@dataclass(frozen=True, slots=True)
 class PaginatedLedger:
     """Paginated ledger slice paired with exact SQL-computed totals."""
 
@@ -139,10 +149,14 @@ class LedgerRepository(ABC):
     async def get_wallet(self, wallet_id: str) -> Wallet: ...
 
     @abstractmethod
-    async def list_wallets(self) -> list[Wallet]: ...
+    async def list_wallets(
+        self, search: str = "", limit: int = 5, offset: int = 0
+    ) -> PaginatedWallets: ...
 
     @abstractmethod
-    async def list_entries(self, limit: int = 10, offset: int = 0) -> PaginatedLedger: ...
+    async def list_entries(
+        self, search: str = "", limit: int = 10, offset: int = 0
+    ) -> PaginatedLedger: ...
 
     @abstractmethod
     async def get_idempotent_response(self, key: str, payload_hash: str) -> str | None: ...

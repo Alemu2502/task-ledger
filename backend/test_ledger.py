@@ -51,7 +51,7 @@ class TestTaskLedger(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 422)
 
-        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()}
+        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()["wallets"]}
         self.assertEqual(wallets["treasury"], 1000)
         self.assertEqual(wallets["alice"], 0)
         self.assertEqual(wallets["bob"], 0)
@@ -82,7 +82,7 @@ class TestTaskLedger(unittest.TestCase):
         )
         self.assertEqual(conflict.status_code, 409)
 
-        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()}
+        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()["wallets"]}
         self.assertEqual(wallets["src"], 4000)
         self.assertEqual(wallets["dst"], 1000)
 
@@ -111,7 +111,7 @@ class TestTaskLedger(unittest.TestCase):
         self.assertEqual(statuses.count(201), 1)
         self.assertEqual(statuses.count(422), 9)
 
-        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()}
+        wallets = {w["wallet_id"]: w["balance_cents"] for w in self.client.get("/api/v1/wallets").json()["wallets"]}
         self.assertEqual(wallets["vault"], 0)
         self.assertEqual(wallets["user"], 1000)
 

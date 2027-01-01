@@ -2,13 +2,17 @@ import { PaginatedLedger } from "@/lib/types";
 
 interface AuditLedgerTableProps {
   ledger: PaginatedLedger;
+  search: string;
   busy: boolean;
+  onSearch: (query: string) => Promise<void>;
   onPageChange: (nextOffset: number) => Promise<void>;
 }
 
 export function AuditLedgerTable({
   ledger,
+  search,
   busy,
+  onSearch,
   onPageChange,
 }: AuditLedgerTableProps) {
   const { entries, total_count, limit, offset } = ledger;
@@ -19,7 +23,7 @@ export function AuditLedgerTable({
 
   return (
     <section className="bg-white border border-neutral-200 rounded-lg p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h2 className="text-sm font-semibold text-neutral-900">
             Immutable Settlement Audit Log
@@ -29,7 +33,14 @@ export function AuditLedgerTable({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-mono text-neutral-600">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-neutral-600">
+          <input
+            type="search"
+            placeholder="Search trace, batch, or wallet..."
+            value={search}
+            onChange={(e) => void onSearch(e.target.value)}
+            className="px-2.5 py-1 bg-neutral-50 border border-neutral-200 focus:border-neutral-900 focus:outline-none rounded font-sans text-xs w-56"
+          />
           <span>
             Page {currentPage} of {totalPages} ({total_count} total)
           </span>
@@ -68,7 +79,7 @@ export function AuditLedgerTable({
             {entries.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-10 text-center font-sans text-neutral-400">
-                  No settled disbursements yet.
+                  No matching ledger entries found.
                 </td>
               </tr>
             ) : (

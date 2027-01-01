@@ -58,7 +58,7 @@ export async function seedSampleAccounts(): Promise<{
 export async function runConcurrentRaceTest(
   items: TransferItem[],
   currentWallets: Wallet[]
-): Promise<{ updatedWallets: Wallet[]; banner: EventBanner }> {
+): Promise<{ banner: EventBanner }> {
   const srcId = items[0].from_wallet_id;
   const dstId = items[0].to_wallet_id;
   const beforeSrc = currentWallets.find((w) => w.wallet_id === srcId)?.balance_cents ?? 0;
@@ -70,17 +70,16 @@ export async function runConcurrentRaceTest(
     )
   );
 
-  const wRes = await ledgerApi.listWallets();
-  const updatedWallets = wRes.ok && wRes.data ? wRes.data : currentWallets;
+  const wRes = await ledgerApi.listWallets("", 50, 0);
+  const latestWallets = wRes.ok && wRes.data ? wRes.data.wallets : currentWallets;
 
-  const afterSrc = updatedWallets.find((w) => w.wallet_id === srcId)?.balance_cents ?? beforeSrc;
-  const afterDst = updatedWallets.find((w) => w.wallet_id === dstId)?.balance_cents ?? beforeDst;
+  const afterSrc = latestWallets.find((w) => w.wallet_id === srcId)?.balance_cents ?? beforeSrc;
+  const afterDst = latestWallets.find((w) => w.wallet_id === dstId)?.balance_cents ?? beforeDst;
 
   const committed = results.filter((r) => r.status === 201).length;
   const rejected = results.filter((r) => r.status === 422).length;
 
   return {
-    updatedWallets,
     banner: {
       type: "success",
       statusCode: 207,

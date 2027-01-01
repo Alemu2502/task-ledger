@@ -39,6 +39,13 @@ class WalletResponse(BaseModel):
             status=wallet.status.value,
         )
 
+class PaginatedWalletsResponse(BaseModel):
+    wallets: list[WalletResponse]
+    total_count: int
+    total_liquidity_cents: int
+    limit: int
+    offset: int
+
 class TransferItemDTO(BaseModel):
     from_wallet_id: str = Field(min_length=2, max_length=40)
     to_wallet_id: str = Field(min_length=2, max_length=40)
@@ -109,18 +116,30 @@ async def create_wallet(body: CreateWalletRequest, service: ServiceDep) -> Walle
     except DomainError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
-@router.get("/wallets", response_model=list[WalletResponse])
-async def list_wallets(service: ServiceDep) -> list[WalletResponse]:
-    wallets = await service.list_wallets()
-    return [WalletResponse.from_domain(w) for w in wallets]
+@router.get("/wallets", response_model=PaginatedWalletsResponse)
+async def list_wallets(
+    service: ServiceDep,
+    search: str = "",
+    limit: int = 5,
+    offset: int = 0,
+) -> PaginatedWalletsResponse:
+    page = await service.list_wallets(search=search, limit=limit, offset=offset)
+    return PaginatedWalletsResponse(
+        wallets=[WalletResponse.from_domain(w) for w in page.wallets],
+        total_count=page.total_count,
+        total_liquidity_cents=page.total_liquidity_cents,
+        limit=page.limit,
+        offset=page.offset,
+    )
 
 @router.get("/ledger", response_model=PaginatedLedgerResponse)
 async def list_ledger_entries(
     service: ServiceDep,
+    search: str = "",
     limit: int = 10,
     offset: int = 0,
 ) -> PaginatedLedgerResponse:
-    page = await service.list_entries(limit=limit, offset=offset)
+    page = await service.list_entries(search=search, limit=limit, offset=offset)
     return PaginatedLedgerResponse(
         entries=[LedgerEntryResponse.from_domain(e) for e in page.entries],
         total_count=page.total_count,

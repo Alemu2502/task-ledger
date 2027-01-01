@@ -7,21 +7,30 @@ import {
   runConcurrentRaceTest,
   seedSampleAccounts,
 } from "@/lib/ledgerActions";
-import { PaginatedLedger, TransferItem, Wallet } from "@/lib/types";
+import { PaginatedLedger, PaginatedWallets, TransferItem } from "@/lib/types";
 
 export type { EventBanner };
 
-const PAGE_SIZE = 10;
+const WALLET_PAGE_SIZE = 5;
+const LEDGER_PAGE_SIZE = 10;
 
 export function useLedger() {
-  const [wallets, setWallets] = useState<Wallet[]>([]);
+  const [walletPage, setWalletPage] = useState<PaginatedWallets>({
+    wallets: [],
+    total_count: 0,
+    total_liquidity_cents: 0,
+    limit: WALLET_PAGE_SIZE,
+    offset: 0,
+  });
+  const [walletSearch, setWalletSearch] = useState("");
   const [ledger, setLedger] = useState<PaginatedLedger>({
     entries: [],
     total_count: 0,
     total_volume_cents: 0,
-    limit: PAGE_SIZE,
+    limit: LEDGER_PAGE_SIZE,
     offset: 0,
   });
+  const [ledgerSearch, setLedgerSearch] = useState("");
   const [banner, setBanner] = useState<EventBanner | null>(null);
   const [busy, setBusy] = useState(false);
   const [lastBatch, setLastBatch] = useState<{
@@ -30,31 +39,46 @@ export function useLedger() {
   } | null>(null);
 
   const refreshState = useCallback(
-    async (targetOffset: number = ledger.offset) => {
+    async (
+      wSearch: string = walletSearch,
+      wOffset: number = walletPage.offset,
+      lSearch: string = ledgerSearch,
+      lOffset: number = ledger.offset
+    ) => {
       const [wRes, eRes] = await Promise.all([
-        ledgerApi.listWallets(),
-        ledgerApi.listEntries(PAGE_SIZE, targetOffset),
+        ledgerApi.listWallets(wSearch, WALLET_PAGE_SIZE, wOffset),
+        ledgerApi.listEntries(lSearch, LEDGER_PAGE_SIZE, lOffset),
       ]);
-      if (wRes.ok && wRes.data) setWallets(wRes.data);
+      if (wRes.ok && wRes.data) setWalletPage(wRes.data);
       if (eRes.ok && eRes.data) setLedger(eRes.data);
     },
-    [ledger.offset]
+    [walletSearch, walletPage.offset, ledgerSearch, ledger.offset]
   );
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      ledgerApi.listWallets(),
-      ledgerApi.listEntries(PAGE_SIZE, 0),
+      ledgerApi.listWallets("", WALLET_PAGE_SIZE, 0),
+      ledgerApi.listEntries("", LEDGER_PAGE_SIZE, 0),
     ]).then(([wRes, eRes]) => {
       if (!active) return;
-      if (wRes.ok && wRes.data) setWallets(wRes.data);
+      if (wRes.ok && wRes.data) setWalletPage(wRes.data);
       if (eRes.ok && eRes.data) setLedger(eRes.data);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  async function searchWallets(query: string): Promise<void> {
+    setWalletSearch(query);
+    await refreshState(query, 0, ledgerSearch, ledger.offset);
+  }
+
+  async function searchLedger(query: string): Promise<void> {
+    setLedgerSearch(query);
+    await refreshState(walletSearch, walletPage.offset, query, 0);
+  }
 
   async function createWallet(
     walletId: string,
@@ -89,7 +113,7 @@ export function useLedger() {
       traceId: res.traceId,
       ms: res.processTimeMs,
     });
-    await refreshState(ledger.offset);
+    await refreshState(walletSearch, walletPage.offset, ledgerSearch, ledger.offset);
     return true;
   }
 
@@ -98,7 +122,7 @@ export function useLedger() {
     const outcome = await seedSampleAccounts();
     setBusy(false);
     setBanner(outcome.banner);
-    if (outcome.ok) await refreshState(0);
+    if (outcome.ok) await refreshState("", 0, "", 0);
   }
 
   async function executeBatch(
@@ -119,7 +143,7 @@ export function useLedger() {
         traceId: res.traceId,
         ms: res.processTimeMs,
       });
-      await refreshState(ledger.offset);
+      await refreshState();
       return;
     }
 
@@ -138,7 +162,7 @@ export function useLedger() {
       traceId: res.traceId,
       ms: res.processTimeMs,
     });
-    await refreshState(0);
+    await refreshState(walletSearch, walletPage.offset, ledgerSearch, 0);
   }
 
   async function replayLastBatch(): Promise<void> {
@@ -149,23 +173,28 @@ export function useLedger() {
   async function runRaceStorm(items: TransferItem[]): Promise<void> {
     if (items.length === 0) return;
     setBusy(true);
-    const outcome = await runConcurrentRaceTest(items, wallets);
-    setWallets(outcome.updatedWallets);
+    const outcome = await runConcurrentRaceTest(items, walletPage.wallets);
     setBanner(outcome.banner);
-    const eRes = await ledgerApi.listEntries(PAGE_SIZE, 0);
-    if (eRes.ok && eRes.data) setLedger(eRes.data);
+    await refreshState(walletSearch, walletPage.offset, ledgerSearch, 0);
     setBusy(false);
   }
 
   return {
-    wallets,
+    walletPage,
+    walletSearch,
     ledger,
+    ledgerSearch,
     banner,
     busy,
     canReplay: lastBatch !== null,
     clearBanner: () => setBanner(null),
-    refreshState: () => refreshState(ledger.offset),
-    goToPage: (nextOffset: number) => refreshState(nextOffset),
+    refreshState: () => refreshState(),
+    searchWallets,
+    searchLedger,
+    goToWalletPage: (nextOffset: number) =>
+      refreshState(walletSearch, nextOffset, ledgerSearch, ledger.offset),
+    goToLedgerPage: (nextOffset: number) =>
+      refreshState(walletSearch, walletPage.offset, ledgerSearch, nextOffset),
     createWallet,
     seedDemoAccounts,
     executeBatch,

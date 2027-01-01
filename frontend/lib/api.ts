@@ -2,6 +2,7 @@ import {
   ApiResult,
   BatchTransferResponse,
   PaginatedLedger,
+  PaginatedWallets,
   TransferItem,
   Wallet,
 } from "./types";
@@ -53,7 +54,10 @@ async function request<T>(
 }
 
 export const ledgerApi = {
-  listWallets: () => request<Wallet[]>("/wallets"),
+  listWallets: (search = "", limit = 5, offset = 0) =>
+    request<PaginatedWallets>(
+      `/wallets?search=${encodeURIComponent(search)}&limit=${limit}&offset=${offset}`
+    ),
 
   createWallet: (payload: {
     wallet_id: string;
@@ -65,8 +69,10 @@ export const ledgerApi = {
       body: JSON.stringify(payload),
     }),
 
-   listEntries: (limit = 10, offset = 0) =>
-    request<PaginatedLedger>(`/ledger?limit=${limit}&offset=${offset}`),
+  listEntries: (search = "", limit = 10, offset = 0) =>
+    request<PaginatedLedger>(
+      `/ledger?search=${encodeURIComponent(search)}&limit=${limit}&offset=${offset}`
+    ),
 
   executeBatch: (transfers: TransferItem[], idempotencyKey: string) =>
     request<BatchTransferResponse>("/transfers/batch", {

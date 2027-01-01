@@ -7,22 +7,25 @@ import { useLedger } from "@/lib/useLedger";
 
 export default function LedgerConsolePage() {
   const {
-    wallets,
+    walletPage,
+    walletSearch,
     ledger,
+    ledgerSearch,
     banner,
     busy,
     canReplay,
     clearBanner,
     refreshState,
-    goToPage,
+    searchWallets,
+    searchLedger,
+    goToWalletPage,
+    goToLedgerPage,
     createWallet,
     seedDemoAccounts,
     executeBatch,
     replayLastBatch,
     runRaceStorm,
   } = useLedger();
-
-  const totalLiquidityCents = wallets.reduce((acc, w) => acc + w.balance_cents, 0);
 
   return (
     <main className="min-h-screen bg-neutral-50 text-neutral-900 p-6 md:p-10 font-sans antialiased">
@@ -60,7 +63,7 @@ export default function LedgerConsolePage() {
           <div className="bg-white border border-neutral-200 rounded-lg p-4">
             <div className="text-xs text-neutral-500">Total Escrow Liquidity</div>
             <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-neutral-900">
-              ${(totalLiquidityCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+              ${(walletPage.total_liquidity_cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}
             </div>
           </div>
           <div className="bg-white border border-neutral-200 rounded-lg p-4">
@@ -72,7 +75,7 @@ export default function LedgerConsolePage() {
           <div className="bg-white border border-neutral-200 rounded-lg p-4">
             <div className="text-xs text-neutral-500">Accounts / Audit Entries</div>
             <div className="mt-1 text-2xl font-semibold font-mono tabular-nums text-neutral-900">
-              {wallets.length} <span className="text-sm font-normal text-neutral-400">/ {ledger.total_count}</span>
+              {walletPage.total_count} <span className="text-sm font-normal text-neutral-400">/ {ledger.total_count}</span>
             </div>
           </div>
         </div>
@@ -117,13 +120,16 @@ export default function LedgerConsolePage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <WalletPanel
-            wallets={wallets}
+            walletPage={walletPage}
+            search={walletSearch}
             busy={busy}
+            onSearch={searchWallets}
+            onPageChange={goToWalletPage}
             onCreate={createWallet}
             onSeedDemo={seedDemoAccounts}
           />
           <BatchTransferPanel
-            wallets={wallets}
+            wallets={walletPage.wallets}
             busy={busy}
             canReplay={canReplay}
             onExecute={executeBatch}
@@ -134,8 +140,10 @@ export default function LedgerConsolePage() {
 
         <AuditLedgerTable
           ledger={ledger}
+          search={ledgerSearch}
           busy={busy}
-          onPageChange={goToPage}
+          onSearch={searchLedger}
+          onPageChange={goToLedgerPage}
         />
       </div>
     </main>
